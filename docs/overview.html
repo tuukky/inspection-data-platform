@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>산업 검사 데이터 플랫폼 원리 설명</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#111,#ececea);--mute:light-dark(#555,#a9a9a4);--con:light-dark(#d8d8d4,#2c2c2a);--line:light-dark(#bdbdb8,#454542);--hi:#ffe600;--hiInk:#111;--ok:light-dark(#0b7a3b,#5fd08e);--bad:light-dark(#b3261e,#ff8a80);--warn:light-dark(#8a5a00,#ffc457)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.65 "Hanken Grotesk","Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-family:ui-monospace,Consolas,monospace;font-size:.9em}
+html{scroll-padding-top:72px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 clamp(16px,4vw,48px)}
+header{padding:40px 0 8px}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.08;margin:0 0 14px;font-weight:700;max-width:22ch}
+h2{font-size:clamp(26px,3.2vw,36px);line-height:1.1;margin:0 0 12px}
+h3{font-size:19px;margin:24px 0 8px}
+p{max-width:70ch;margin:0 0 12px}
+.lead{font-size:18px;color:var(--mute);max-width:66ch}
+nav.scroll{display:flex;gap:6px;padding:12px 0;white-space:nowrap;border-bottom:1px solid var(--line)}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;padding:8px 12px;border-radius:4px;font-size:15px}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--con)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;background:var(--bg);z-index:5}}
+section{padding:48px 0;border-bottom:1px solid var(--line)}
+section.band{background:var(--con);border:0}
+.verdict{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:2px;background:var(--line);border:2px solid var(--line);margin:22px 0 8px}
+.verdict div{background:var(--bg);padding:16px 18px}
+.verdict b{display:block;font-size:34px;line-height:1.1}
+.verdict span{color:var(--mute);font-size:14.5px}
+.verdict .y{background:var(--hi);color:var(--hiInk)}.verdict .y span{color:#333}
+.two{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+figure{margin:0}
+svg.map{width:100%;height:auto;display:block;color:var(--ink)}
+svg.map rect.n{fill:var(--bg);stroke:currentColor;stroke-width:1.5;transition:fill .25s}
+svg.map .box{fill:none;stroke:var(--mute);stroke-dasharray:6 5}
+svg.map line,svg.map polyline{stroke:currentColor;stroke-width:1.6;fill:none;opacity:.35;transition:opacity .25s,stroke-width .25s}
+svg.map text{fill:currentColor;font-size:13px}
+svg.map text.t{font-weight:700;font-size:14px}
+svg.map text.s{fill:var(--mute);font-size:12px}
+svg.map g.on rect.n{fill:var(--hi)}
+svg.map g.on text,svg.map g.on text.s{fill:#111}
+svg.map .on line,svg.map .on polyline,svg.map line.on,svg.map polyline.on{opacity:1;stroke-width:3}
+svg.map text.el{opacity:.45}svg.map text.el.on{opacity:1;font-weight:700}
+figcaption{font-size:14px;color:var(--mute);margin-top:8px}
+ol.steps{list-style:none;padding:0;margin:0;counter-reset:s}
+ol.steps li{counter-increment:s;margin:0 0 6px}
+ol.steps button{all:unset;box-sizing:border-box;display:block;width:100%;padding:10px 12px 10px 46px;position:relative;border-radius:4px;cursor:pointer;min-height:44px}
+ol.steps button::before{content:counter(s);position:absolute;left:10px;top:10px;width:26px;height:26px;border-radius:50%;border:1.5px solid currentColor;display:grid;place-items:center;font-size:13px;font-weight:700}
+ol.steps button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+ol.steps b{display:block}
+ol.steps small{display:block;color:var(--mute);font-size:14.5px;line-height:1.55}
+ol.steps li.on button{background:var(--hi);color:#111}
+ol.steps li.on small{color:#222}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+button.b{font:inherit;font-size:15px;min-height:44px;padding:8px 16px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:4px;cursor:pointer}
+button.b:focus-visible,input:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:10px 0 4px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mute);font-weight:500}
+.chip{display:inline-block;padding:1px 8px;border-radius:3px;font-size:13px;font-weight:700;border:1.5px solid currentColor}
+.c-QUEUED{color:var(--mute)}.c-RUNNING{color:var(--warn)}.c-RETRY_WAIT{color:var(--warn)}.c-FAILED{color:var(--bad)}.c-SUCCEEDED{color:var(--ok)}
+.calc{display:grid;gap:12px;max-width:760px}
+.calc label{font-size:15px;font-weight:500}
+.calc input{font:inherit;font-size:16px;padding:10px 12px;border:1.5px solid var(--ink);border-radius:4px;background:var(--bg);color:var(--ink);width:100%}
+.meter{position:relative;height:34px;background:var(--bg);border:1.5px solid var(--ink)}
+.meter i{position:absolute;inset:0 auto 0 0;background:var(--ink);transition:width .3s}
+.meter u{position:absolute;top:-6px;bottom:-6px;left:75%;border-left:3px solid var(--hi);text-decoration:none}
+.meter em{position:absolute;left:75%;top:-28px;transform:translateX(-50%);font-style:normal;font-size:13px;white-space:nowrap}
+.out{font-size:22px}.out b.R{background:var(--hi);color:#111;padding:0 8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:10px;margin-top:14px}
+.card{border:1.5px solid var(--line);padding:12px 14px;border-radius:4px;background:var(--bg)}
+.card b{font-size:15px}.card small{display:block;color:var(--mute);font-size:14px;line-height:1.5}
+.tc{display:flex;gap:10px;align-items:baseline}.tc code{font-weight:700;font-size:14px}
+.tc .p{margin-left:auto;color:var(--ok);font-weight:700;font-size:13px;white-space:nowrap}
+.bars{display:grid;gap:10px;margin:12px 0}
+.bar{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:14.5px}
+.bar div{height:20px;background:var(--con);position:relative}.bar div i{position:absolute;inset:0 auto 0 0;background:var(--ink)}
+.bar div i.y{background:var(--hi);outline:1px solid var(--ink)}
+.bar span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+pre{background:var(--con);padding:14px 16px;border-radius:4px;font-size:14px;line-height:1.55;margin:6px 0 0}
+section.band pre{background:var(--bg)}
+.cmd{position:relative;margin:10px 0 18px}
+.cmd button{position:absolute;right:8px;top:8px;font:inherit;font-size:13px;padding:6px 10px;min-height:32px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:3px;cursor:pointer}
+.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px;margin-top:14px}
+.shots img{width:100%;height:auto;border:1.5px solid var(--line);display:block}
+.note{font-size:14px;color:var(--mute)}
+footer{padding:28px 0 60px;font-size:14px;color:var(--mute)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{nav.scroll,.ctl,.cmd button{display:none}section{padding:22px 0;break-inside:auto}section.band{background:#eee}h2{break-after:avoid}.card,tr,figure,.shots img{break-inside:avoid}body{font-size:13px}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>검사 신호 접수부터 장애 복구까지</h1>
+  <p class="lead">장비가 같은 신호를 다시 보내거나 분석기가 중단됐을 때 접수 기록과 판정 결과가 어떻게 달라지는지 살펴봅니다.</p>
+  <div class="verdict">
+    <div class="y"><b>분석 규칙</b><span>demo-peak-v1</span></div>
+    <div><b>67 / 67</b><span>자동 검증 통과 (실패 0) · 종료 코드 0</span></div>
+    <div><b>T01–T18</b><span>검증 시나리오 18개 모두 PASS</span></div>
+  </div>
+  <p class="note">기준: 검증 실행 <code>20261216T162640Z-13a25e</code> (2026-12-17 01:26 KST). 모든 데이터는 합성 데이터이며 실제 장비·AI 성능·산업 안전을 주장하지 않습니다.</p>
+</header>
+<nav class="scroll" aria-label="목차">
+  <a href="#why">왜 만들었나</a><a href="#flow">데이터 흐름</a><a href="#judge">판정 원리</a><a href="#fail">장애 복구</a><a href="#folders">폴더 역할</a><a href="#db">DB 구조</a><a href="#result">검증 결과</a><a href="#check">확인 방법</a><a href="#limits">검증 범위</a>
+</nav>
+</div>
+
+<section id="why"><div class="wrap">
+  <h2>왜 만들었나: 화려한 AI보다 "데이터가 안 깨지는 백엔드"를 보여 주기 위해</h2>
+  <p>공장 검사 장비는 네트워크가 끊기면 같은 신호를 다시 보내고, 분석 서버는 가끔 멈춥니다. 이때 흔히 생기는 사고는 세 가지입니다. 이 프로젝트는 각 사고를 설계로 막고, 막혔다는 것을 자동 시험으로 확인합니다.</p>
+  <div class="grid">
+    <div class="card"><b>중복 저장</b><small>응답이 유실돼 장비가 재전송하면 같은 신호가 두 번 저장됨 → <b>DB에 먼저 커밋한 뒤에만 ACK</b>, (장비, 메시지 ID)로 유일성 보장. 시험 T04·T05·T12</small></div>
+    <div class="card"><b>유실·누락</b><small>저장은 됐는데 분석 대기열 등록이 실패해 영영 분석되지 않음 → <b>원본과 분석 작업을 한 트랜잭션</b>에 저장. 시험 T01·T09</small></div>
+    <div class="card"><b>덮어쓰기</b><small>늦게 도착한 옛 응답이나 중복 클릭이 새 결과를 덮음 → <b>시도마다 임대 토큰, 재처리마다 회차 번호</b>. 시험 T11·T14</small></div>
+    <div class="card"><b>0점 오판</b><small>점수가 빠진 응답이 "0점 = 정상"으로 보임 → protobuf에 <code>optional double score</code>로 존재 여부를 명시. 시험 T02·T08</small></div>
+    <div class="card"><b>고객사 정보 노출</b><small>다른 회사 데이터가 목록·통계에 섞임 → 로그인 역할과 소유 고객사를 따로 검사. 시험 T10·T13</small></div>
+    <div class="card"><b>이력 뒤섞임</b><small>같은 밀리초의 상태 변화 순서가 꼬임 → 작업별로 1씩 증가하는 순번(seq). 시험 T07·T09·T11</small></div>
+  </div>
+</div></section>
+
+<section id="flow" class="band"><div class="wrap">
+  <h2>데이터 흐름: 오른쪽 단계를 누르면 그 경로가 노랗게 표시됩니다</h2>
+  <div class="two">
+    <figure>
+      <svg class="map" viewBox="0 0 980 370" role="img" aria-label="시뮬레이터가 TCP로 게이트웨이에 신호를 보내고, 게이트웨이가 PostgreSQL에 저장한 뒤 ACK를 돌려준다. 워커가 작업을 선점해 gRPC로 분석기를 호출하고 결과를 저장한다. 브라우저는 HTTP로 API를 통해 조회한다.">
+        <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+        <rect class="box" x="262" y="12" width="466" height="222" rx="6"/>
+        <text class="s" x="280" y="200">NestJS 앱 · 한 프로세스</text>
+        <text class="s" x="280" y="218">backend</text>
+        <g id="n-sim"><rect class="n" x="20" y="30" width="170" height="64" rx="4"/><text class="t" x="34" y="56">장비 시뮬레이터</text><text class="s" x="34" y="78">tools/simulator.py</text></g>
+        <g id="n-gw"><rect class="n" x="280" y="30" width="170" height="64" rx="4"/><text class="t" x="294" y="56">TCP 게이트웨이</text><text class="s" x="294" y="78">:19001 · src/ingest</text></g>
+        <g id="n-api"><rect class="n" x="540" y="30" width="170" height="64" rx="4"/><text class="t" x="554" y="56">REST API</text><text class="s" x="554" y="78">:18080 · controllers</text></g>
+        <g id="n-br"><rect class="n" x="800" y="30" width="160" height="64" rx="4"/><text class="t" x="814" y="56">브라우저·Swagger</text><text class="s" x="814" y="78">public/ · /docs</text></g>
+        <g id="n-wk"><rect class="n" x="540" y="150" width="170" height="64" rx="4"/><text class="t" x="554" y="176">워커</text><text class="s" x="554" y="198">src/jobs · 0.5초 폴링</text></g>
+        <g id="n-an"><rect class="n" x="800" y="150" width="160" height="64" rx="4"/><text class="t" x="814" y="176">분석기 (Python)</text><text class="s" x="814" y="198">:50051 · analyzer</text></g>
+        <g id="n-db"><rect class="n" x="280" y="274" width="430" height="80" rx="4"/><text class="t" x="294" y="300">PostgreSQL 16 (큐 역할까지)</text><text class="s" x="294" y="322">inspections · analysis_jobs</text><text class="s" x="294" y="340">analysis_results · job_events</text></g>
+        <line id="e-in" x1="190" y1="50" x2="278" y2="50" marker-end="url(#ar)"/>
+        <text class="el" id="l-in" x="200" y="42">① 신호 1줄</text>
+        <line id="e-ack" x1="280" y1="76" x2="192" y2="76" marker-end="url(#ar)"/>
+        <text class="el" id="l-ack" x="206" y="96">④ ACK</text>
+        <line id="e-save" x1="365" y1="94" x2="365" y2="272" marker-end="url(#ar)"/>
+        <text class="el" id="l-save" x="372" y="150">③ 한 트랜잭션</text>
+        <text class="el" id="l-save2" x="372" y="166">으로 저장</text>
+        <line id="e-claim" x1="625" y1="214" x2="625" y2="272" marker-end="url(#ar)"/>
+        <text class="el" id="l-claim" x="632" y="248">⑤ 선점 ⑦ 결과</text>
+        <line id="e-rpc" x1="710" y1="182" x2="798" y2="182" marker-end="url(#ar)"/>
+        <text class="el" id="l-rpc" x="718" y="172">⑥ gRPC</text>
+        <line id="e-http" x1="800" y1="62" x2="712" y2="62" marker-end="url(#ar)"/>
+        <text class="el" id="l-http" x="722" y="54">⑧ HTTP</text>
+        <polyline id="e-read" points="540,80 512,80 512,272" marker-end="url(#ar)"/>
+        <text class="el" id="l-read" x="470" y="118">⑧ 조회</text>
+      </svg>
+      <figcaption>게이트웨이·API·워커는 한 NestJS 프로세스 안의 모듈입니다. PC(호스트)에 열린 포트는 18080, 19001뿐이고 DB와 분석기는 Docker 내부망에만 있습니다.</figcaption>
+      <div class="ctl"><button class="b" id="prev">이전</button><button class="b" id="next">다음</button><button class="b" id="play">자동 재생</button></div>
+    </figure>
+    <ol class="steps" id="steps"></ol>
+  </div>
+</div></section>
+
+<section id="judge"><div class="wrap">
+  <h2>판정 원리: 가장 큰 진폭이 12 이상이면 "검토 필요"</h2>
+  <p>분석기는 학습 모델이 아니라 연동 검증용 <b>결정론적 규칙</b> <code>demo-peak-v1</code>을 씁니다. 같은 입력은 언제나 같은 결과를 내므로 시험 결과를 정확히 비교할 수 있습니다.</p>
+  <pre>score = min(1, max(|샘플|) / 16)
+score ≥ 0.75 → REVIEW  (사유 PEAK_AT_OR_ABOVE_THRESHOLD)
+score &lt; 0.75 → NORMAL  (사유 BELOW_THRESHOLD)</pre>
+  <div class="calc" style="margin-top:22px">
+    <label for="smp">샘플 값을 바꿔 보세요 (쉼표로 구분, 정수 8~2048개)</label>
+    <input id="smp" value="0,1,-1,0,1,0,0,12" inputmode="numeric" autocomplete="off">
+    <div class="meter" style="margin-top:26px" aria-hidden="true"><i id="mbar"></i><u></u><em>기준 0.75</em></div>
+    <div class="out" id="mout" aria-live="polite"></div>
+  </div>
+  <p class="note" style="margin-top:10px">예시 <code>…,12</code>는 12/16 = 0.75라서 REVIEW, 마지막 값을 2로 바꾸면 0.125라서 NORMAL입니다. 음수 피크도 절댓값으로 계산합니다. 분석기는 DB에 직접 쓰지 않고 점수만 돌려줍니다. 저장은 워커가 검증한 뒤에 합니다.</p>
+</div></section>
+
+<section id="fail" class="band"><div class="wrap">
+  <h2>장애 복구: 분석기를 꺼도 신호는 접수되고, 켜고 재처리하면 정확히 10줄의 이력이 남습니다</h2>
+  <p>아래는 실제 검증(T07)에서 분석기 컨테이너를 멈췄다가 다시 켰을 때 DB에 남은 이벤트 이력입니다. </p>
+  <div class="two">
+    <div class="scroll"><table class="stack" id="t07"><thead><tr><th>seq</th><th>회차</th><th>시도</th><th>상태</th><th>사유</th><th>무슨 일</th></tr></thead><tbody></tbody></table></div>
+    <div>
+      <h3 style="margin-top:4px">재시도 규칙</h3>
+      <div class="bars" id="retry"></div>
+      <p>분석기 무응답(UNAVAILABLE)이나 시간 초과(DEADLINE_EXCEEDED)는 <b>2초, 5초 뒤</b> 자동으로 다시 시도합니다. 처음 시도까지 합쳐 3번 실패하면 FAILED가 되고 멈춥니다. 그 뒤에는 <b>OPERATOR 권한자만</b> 화면이나 API에서 재처리할 수 있습니다. 재처리할 때 <code>expectedCycle</code>(지금 몇 회차인지)을 같이 보내서, 두 사람이 동시에 눌러도 하나만 받아들여집니다(나머지는 409).</p>
+      <p>워커가 작업 도중 죽으면 15초 임대가 만료됩니다. 그러면 회수기가 LEASE_EXPIRED로 되돌리고, 늦게 도착한 옛 응답은 토큰이 맞지 않아 버립니다(T09, T14).</p>
+    </div>
+  </div>
+</div></section>
+
+<section id="folders"><div class="wrap">
+  <h2>폴더 역할: 어디에 무엇이 있고 어떻게 작동하나</h2>
+  <div class="scroll"><table class="stack"><thead><tr><th>폴더·파일</th><th>하는 일</th><th>핵심 파일</th></tr></thead><tbody id="fold"></tbody></table></div>
+</div></section>
+
+<section id="db" class="band"><div class="wrap">
+  <h2>DB 구조: 4개 표가 "원본 → 작업 → 결과 + 이력"으로 이어집니다</h2>
+  <div class="grid" id="tables"></div>
+  <h3>언제나 0이어야 하는 8가지 검사 (전역 불변식)</h3>
+  <p>검증이 끝날 때마다 아래를 SQL로 세며, 최종 실행에서 두 DB 모두 전부 0이었습니다: 작업 없는 원본 · 중복 메시지 키 · 이벤트 수 ≠ event_seq · seq 빈틈 · 결과 없는 SUCCEEDED · SUCCEEDED 아닌데 결과 있음 · 모델 버전 불일치 · 마지막 이벤트 ≠ 작업 상태.</p>
+  <p>DB 자체에도 CHECK 제약과 트리거가 있어서 코드에 버그가 있어도 잘못된 상태는 커밋되지 않습니다. job_events는 추가만 되고 수정·삭제가 막혀 있습니다(마이그레이션 002).</p>
+</div></section>
+
+<section id="result"><div class="wrap">
+  <h2>검증 결과: 18개 시나리오, 67개 검사가 모두 통과했습니다</h2>
+  <div class="grid" id="cases"></div>
+  <h3>100건 부하 실행 (연결 4개, 한 대의 PC에서 실측)</h3>
+  <div class="bars" id="perf"></div>
+  <p class="note">노란 막대는 시연 환경을 함께 켜 둔 최종 실행이고, 검은 막대는 시연 환경을 끈 직전 실행입니다. 접수 100 / 성공 100 / 실패 0 / 재전송 0.  운영 처리량을 뜻하는 값은 아닙니다.</p>
+  <h3>실행 중 발견해 고친 결함</h3>
+  <div class="scroll"><table class="stack"><thead><tr><th>증상</th><th>원인</th><th>수정</th></tr></thead><tbody id="bugs"></tbody></table></div>
+</div></section>
+
+<section id="check" class="band"><div class="wrap">
+  <h2>검증과 로컬 실행</h2>
+  <h3>자동 검증</h3>
+  <p>Docker Desktop을 켠 뒤 프로젝트 루트에서 PowerShell로 실행합니다. 검증이 끝나면 임시 Compose 프로젝트는 자동으로 삭제됩니다.</p>
+  <div class="cmd"><pre>
+python tools/verify.py</pre><button>복사</button></div>
+  <p>결과 보는 법: 마지막 줄의 종료 코드가 <b>0이면 전부 통과</b>, 1이면 실패가 있음, 2면 Docker 꺼짐 같은 환경 문제입니다. 자세한 표는 <code>artifacts/&lt;실행ID&gt;/report.md</code>에 한국어로 남습니다.</p>
+  <div class="grid" id="steps6"></div>
+
+  <h3>로컬 실행</h3>
+  <p>아래 명령으로 <code>iidp_demo</code>를 시작한 뒤 브라우저에서 접속합니다.</p>
+  <div class="grid">
+    <div class="card"><b>웹 화면</b><small><a href="http://127.0.0.1:18080/">http://127.0.0.1:18080/</a></small></div>
+    <div class="card"><b>API 문서 (Swagger)</b><small><a href="http://127.0.0.1:18080/docs">http://127.0.0.1:18080/docs</a></small></div>
+    <div class="card"><b>계정</b><small>viewer-a, operator-a, viewer-b, operator-b (@example.test). 비밀번호는 프로젝트 루트 <code>.env</code> 파일 안에 있습니다(커밋 금지).</small></div>
+  </div>
+  <p style="margin-top:14px">프로젝트 루트에서 순서대로 한 번씩 실행합니다.</p>
+  <div class="cmd"><pre>python tools/init_env.py
+$demo = @('compose','-p','iidp_demo','--env-file','.env','-f','compose.yaml','-f','compose.demo.yaml')
+docker @demo up -d --build --wait --wait-timeout 120
+docker @demo run --rm --no-deps --build tools python demo.py seed     # 정상 1건 + 검토 1건 보내기
+docker @demo run --rm --no-deps tools python demo.py replay           # 같은 신호 재전송 → DUPLICATE, 내용만 바꾼 같은 ID → ID_CONFLICT
+docker @demo stop analyzer                                            # 분석기 끄기
+docker @demo run --rm --no-deps tools python demo.py outage           # 신호 보내고 FAILED 될 때까지 대기
+docker @demo start analyzer                                           # 분석기 켜기
+docker @demo run --rm --no-deps tools python demo.py recover          # 운영자 재처리 → 10줄 이력 출력</pre><button>복사</button></div>
+  <p>화면 확인 후 같은 세션에서 <code>docker @demo down</code>으로 종료합니다.</p>
+  <h3>화면 확인</h3>
+  <p>요약 타일(전체·성공·실패·검토), 최근 목록, 항목을 누르면 파형 미니 차트·판정·이벤트 타임라인. FAILED 항목에서 VIEWER에게는 재처리 버튼이 없고 OPERATOR에게만 보입니다.</p>
+  <div class="shots">
+    <figure><img src="screenshots/viewer-failed-no-retry.png" alt="VIEWER가 FAILED 항목을 볼 때 재처리 버튼이 없는 화면"><figcaption>VIEWER: FAILED 항목에 재처리 버튼 없음</figcaption></figure>
+    <figure><img src="screenshots/operator-failed-retry.png" alt="OPERATOR가 FAILED 항목을 볼 때 재처리 버튼이 있는 화면"><figcaption>OPERATOR: 재처리 버튼 표시</figcaption></figure>
+    <figure><img src="screenshots/operator-after-retry.png" alt="재처리 후 이력 10행과 SUCCEEDED 상태"><figcaption>재처리 후: cycle 2에서 SUCCEEDED, 이력 10행</figcaption></figure>
+  </div>
+  <h3>관련 문서</h3>
+  <div class="grid">
+    <div class="card"><b>README.md</b><small>접수, 작업 선점, 장애 복구와 권한 검사</small></div>
+    <div class="card"><b>docs/demo-results.md</b><small>실제 실행 수치, 장애 이력, 화면 확인</small></div>
+    <div class="card"><b>docs/protocol.md</b><small>장비 인증과 프레임 형식, 오류 처리</small></div>
+  </div>
+</div></section>
+
+<section id="limits"><div class="wrap">
+  <h2>검증 범위</h2>
+  <div class="grid">
+    <div class="card"><b>브라우저</b><small>Chromium 외 브라우저, 모바일 화면 폭, 접근성 점검은 하지 않았습니다.</small></div>
+    <div class="card"><b>범위 밖</b><small>UDP, Redis/BullMQ, React, 클라우드 배포, 실제 AI 모델, 대용량 파일. 모델 버전은 demo-peak-v1 하나입니다.</small></div>
+  </div>
+</div></section>
+<div class="wrap"><footer>산업 검사 데이터 플랫폼 원리 설명 · 2026-12-17 · 수치는 docs/demo-results.md와 verify 보고서에서 옮겼습니다.</footer></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const STEPS=[
+ {t:'장비가 신호를 보냄',d:'시뮬레이터가 TCP로 접속해 hello(장비 ID+키)로 인증한 뒤, JSON 한 줄(messageId, 설비 코드, 측정 시각, 샘플 8~2048개)을 보냅니다.',on:['n-sim','e-in','l-in']},
+ {t:'게이트웨이가 꼼꼼히 검사',d:'바이트를 줄 단위로 자르고(조각나거나 붙어 와도 처리), 엄격한 UTF-8·중복 키 없는 JSON·정확히 7개 필드·값 범위를 확인합니다. 틀리면 INVALID_INPUT 등 오류 코드로 답합니다.',on:['n-gw']},
+ {t:'한 트랜잭션으로 저장',d:'원본(inspections), 분석 작업(analysis_jobs, QUEUED), 첫 이벤트(job_events, ACCEPTED)를 한 번에 커밋합니다. 같은 (장비, messageId)가 이미 있으면 새로 만들지 않습니다.',on:['n-gw','e-save','l-save','l-save2','n-db']},
+ {t:'커밋 뒤에만 ACK',d:'새 신호면 ACCEPTED, 같은 내용 재전송이면 DUPLICATE(처음 ID 반환), 같은 ID에 다른 내용이면 ID_CONFLICT. 응답을 못 받은 장비는 같은 내용을 재전송하면 되고 중복 저장은 일어나지 않습니다.',on:['n-gw','e-ack','l-ack','n-sim']},
+ {t:'워커가 작업을 선점',d:'0.5초마다 대기 작업을 FOR UPDATE SKIP LOCKED로 집어 RUNNING으로 바꾸고, 15초 임대와 일회용 claim_token을 발급합니다. 동시에 최대 2건만 처리합니다.',on:['n-wk','e-claim','l-claim','n-db']},
+ {t:'분석기가 판정',d:'워커가 gRPC Analyze(기한 3초)를 호출합니다. 분석기는 demo-peak-v1 규칙으로 점수와 NORMAL/REVIEW를 돌려줍니다. 응답의 ID·버전·점수 범위가 이상하면 INVALID_RESPONSE로 버립니다.',on:['n-wk','e-rpc','l-rpc','n-an']},
+ {t:'결과와 이력을 함께 저장',d:'상태가 아직 RUNNING이고 토큰이 같고 임대가 유효할 때만, 결과 1행 + SUCCEEDED + COMPLETED 이벤트를 한 트랜잭션으로 씁니다. 실패면 RETRY_WAIT 또는 FAILED로 바꿉니다.',on:['n-wk','e-claim','l-claim','n-db']},
+ {t:'화면·API로 조회',d:'브라우저가 로그인해 JWT(30분)를 받고, API가 자기 고객사 데이터만 돌려줍니다. 목록·상세·이벤트 이력·요약, 그리고 OPERATOR만 재처리할 수 있습니다.',on:['n-br','e-http','l-http','n-api','e-read','l-read','n-db']}
+];
+const ol=$('steps');
+ol.innerHTML=STEPS.map((s,i)=>`<li><button data-i="${i}"><b>${s.t}</b><small>${s.d}</small></button></li>`).join('');
+let cur=0,timer=null;
+const show=i=>{cur=(i+STEPS.length)%STEPS.length;document.querySelectorAll('svg.map .on').forEach(e=>e.classList.remove('on'));STEPS[cur].on.forEach(id=>$(id)?.classList.add('on'));[...ol.children].forEach((li,j)=>li.classList.toggle('on',j===cur))};
+ol.addEventListener('click',e=>{const b=e.target.closest('button');if(b){stop();show(+b.dataset.i)}});
+const stop=()=>{clearInterval(timer);timer=null;$('play').textContent='자동 재생'};
+$('prev').onclick=()=>{stop();show(cur-1)};$('next').onclick=()=>{stop();show(cur+1)};
+$('play').onclick=()=>{if(timer)return stop();$('play').textContent='멈춤';timer=setInterval(()=>show(cur+1),2600)};
+show(0);
+
+const calc=()=>{const raw=$('smp').value.split(/[\s,]+/).filter(Boolean),n=raw.map(Number),out=$('mout');
+ if(!n.length||n.some(x=>!Number.isInteger(x))){out.textContent='정수만 쉼표로 넣어 주세요';$('mbar').style.width='0';return}
+ const bad=n.length<8||n.length>2048||n.some(x=>x<-32768||x>32767);
+ if(bad){out.textContent='샘플은 -32768에서 32767 사이의 정수로 8~2048개 입력하세요.';$('mbar').style.width='0';return}
+ const peak=Math.max(...n.map(Math.abs)),sc=Math.min(1,peak/16),r=sc>=0.75;
+ $('mbar').style.width=(sc*100)+'%';
+ out.innerHTML=`최대 진폭 ${peak} → 점수 <b>${sc.toFixed(3)}</b> → <b class="${r?'R':''}">${r?'REVIEW':'NORMAL'}</b>`};
+$('smp').addEventListener('input',calc);calc();
+
+const H=[[1,1,0,'QUEUED','ACCEPTED','접수와 동시에 대기열 등록'],[2,1,1,'RUNNING','CLAIMED','워커가 첫 시도 선점'],[3,1,1,'RETRY_WAIT','UNAVAILABLE','분석기 꺼짐 → 2초 대기'],[4,1,2,'RUNNING','CLAIMED','두 번째 시도'],[5,1,2,'RETRY_WAIT','UNAVAILABLE','또 실패 → 5초 대기'],[6,1,3,'RUNNING','CLAIMED','마지막 시도'],[7,1,3,'FAILED','UNAVAILABLE','3회 소진, 자동 처리 중단'],[8,2,0,'QUEUED','MANUAL_RETRY','분석기 켠 뒤 운영자 재처리'],[9,2,1,'RUNNING','CLAIMED','새 회차 첫 시도'],[10,2,1,'SUCCEEDED','COMPLETED','점수 0.125, NORMAL']];
+$('t07').tBodies[0].innerHTML=H.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td><span class="chip c-${r[3]}">${r[3]}</span></td><td><code>${r[4]}</code></td><td>${r[5]}</td></tr>`).join('');
+const R=[['1차 시도',0,.15,'0초',0],['대기',0,2,'2초',1],['2차 시도',2,.15,'2초 뒤',0],['대기',2,5,'5초',1],['3차 시도',7,.15,'7초 뒤',0],['FAILED',7,1,'중단',0]];
+$('retry').innerHTML=R.map(r=>`<div class="bar"><span>${r[0]}</span><div><i class="${r[4]?'y':''}" style="left:${r[1]/8*100}%;width:${Math.max(r[2]/8*100,2)}%"></i></div><span>${r[3]}</span></div>`).join('');
+
+const F=[['contracts/','gRPC 통신 규격. 백엔드(Node)와 분석기(Python)가 같은 파일을 공유','analysis.proto'],
+['fixtures/','시험용 표준 신호와 기대 해시·판정 (정상·피크·ID 충돌)','normal.json, spike.json, conflict.json'],
+['backend/src/ingest/','TCP 게이트웨이. 바이트를 줄로 자르기, 엄격한 JSON, 인증, 검증, 저장 후 ACK','tcp-gateway.ts, framer.ts, strict-json.ts, protocol.ts, ingest.repository.ts'],
+['backend/src/jobs/','워커. 폴링, 선점(SKIP LOCKED), 임대·토큰, 재시도, 만료 회수, 수동 재처리','job-worker.ts, jobs.repository.ts'],
+['backend/src/analyzer.ts','분석기 gRPC 호출과 응답 검증(점수 존재·범위·ID 일치). Health와 채널 공유','AnalyzerClient, validateAnalyzeResponse'],
+['backend/src/ (그 외)','REST API, JWT 로그인·로그인 횟수 제한, 고객사 격리 조회, 준비 상태 확인, JSON 로그','controllers.ts, auth.ts, inspections.ts, db.ts, app.ts, main.ts'],
+['backend/prisma/','DB 스키마, 마이그레이션 001(기본)·002(인덱스·CHECK·트리거), 시드(고객사 2·장비 2·사용자 4)','schema.prisma, migrations/, seed.ts'],
+['backend/public/','같은 서버가 제공하는 웹 화면(로그인, 요약, 목록, 상세, 재처리)','index.html, app.js, ui-logic.js, styles.css'],
+['backend/test/','Jest 단위 시험 8개 파일 + 실제 PostgreSQL 통합 시험 4개 파일','unit/, integration/, support/'],
+['analyzer/','Python gRPC 분석 서버. 판정 규칙, Health, pytest 25개','rules.py, server.py, tests/'],
+['tools/','검증·시연 도구. verify.py가 전체 검증을 지휘','verify.py, e2e.py, simulator.py, demo.py, init_env.py, check_contracts.py'],
+['compose*.yaml','Docker 구성. 기본(db, migrate, app, analyzer, tools), 시연용 포트 공개, 시험용','compose.yaml, compose.demo.yaml'],
+['docs/','통신 규칙, 시연·검증 결과, 화면 캡처, 이 설명서','protocol.md, demo-results.md, overview.html'],
+['artifacts/','verify 실행마다 생기는 보고서 (커밋하지 않음)','<실행ID>/report.md, report.json'],
+['.github/workflows/','GitHub Actions 검증 설정','ci.yml']];
+$('fold').innerHTML=F.map(r=>`<tr><td><code>${r[0]}</code></td><td>${r[1]}</td><td><code>${r[2].replace(/</g,'&lt;')}</code></td></tr>`).join('');
+
+const T=[['inspections','원본 신호','장비가 보낸 그대로(샘플 배열, 해시). (장비, messageId) 유일. 저장 후 변경 불가'],['analysis_jobs','분석 작업','원본 1개당 1개. 상태, 회차(cycle), 시도(attempt), 임대·토큰, 다음 실행 시각'],['analysis_results','판정 결과','SUCCEEDED 작업에만 정확히 1행. 점수 0~1, NORMAL/REVIEW, 사유'],['job_events','상태 이력','모든 상태 변화 1건당 1행, seq 1부터 빈틈없이. 추가만 가능'],['tenants · users · devices','고객사·사용자·장비','역할 VIEWER/OPERATOR. 장비 키와 비밀번호는 해시만 저장']];
+$('tables').innerHTML=T.map(r=>`<div class="card"><b><code>${r[0]}</code> · ${r[1]}</b><small>${r[2]}</small></div>`).join('');
+
+const C=[['T01','첫 기동과 두 번째 기동',5],['T02','정상·경계·음수·0 판정',2],['T03','쪼개지고 붙은 프레임',1],['T04','10개 연결이 같은 메시지 동시 전송',1],['T05','같은 ID 다른 내용',2],['T06','잘못된 키·너무 큰 프레임·빈 배열',2],['T07','분석기 정지·재시도 소진·복구',7],['T08','지연·잘못된 버전·이상한 응답',1],['T09','RUNNING 직후 강제 종료',1],['T10','다른 고객사·역할 접근 차단',9],['T11','동시에 두 번 재처리',2],['T12','저장 직전 오류·커밋 직후 끊김',2],['T13','같은 시각 페이지·요약 일관성',3],['T14','만료된 작업자의 늦은 응답',4],['T15','분석기 없음·DB 중단 후 복귀',8],['T16','프레임 경계·UTF-8·중복 키',1],['T17','장비별 ID·키 순서·날짜',2],['T18','화면·로그인 제한·API 문서',6]];
+$('cases').innerHTML=C.map(c=>`<div class="card tc"><code>${c[0]}</code><small>${c[1]}</small><span class="p">PASS ${c[2]}</span></div>`).join('');
+
+const P=[['ACK p50','시연 끈 상태',8.6,'ms',60],['ACK p50','최종',15.0,'ms',60],['ACK p95','시연 끈 상태',17.7,'ms',60],['ACK p95','최종',28.1,'ms',60],['처리 p50','시연 끈 상태',694,'ms',1800],['처리 p50','최종',911,'ms',1800],['처리 p95','시연 끈 상태',1137,'ms',1800],['처리 p95','최종',1590,'ms',1800]];
+$('perf').innerHTML=P.map(p=>`<div class="bar"><span>${p[0]}</span><div><i class="${p[1]==='최종'?'y':''}" style="width:${p[2]/p[4]*100}%"></i></div><span>${p[2]} ${p[3]}</span></div>`).join('');
+
+const B=[['통합 시험 4개가 로딩 실패','ESM 방식 Jest에는 전역 jest 객체가 없음','시간 제한을 설정 파일로 이동, 시험 0건이면 실패로 기록'],['분석기 재시작 직후 첫 분석이 한 번 더 실패 (이력 12줄)','Health와 Analyze가 서로 다른 gRPC 채널 사용','채널 하나를 공유해 "준비됨"이 곧 "호출 가능"을 뜻하게 함'],['보고서에서 T14 검사 수가 4 → 1','한글이 붙은 "T14와"를 정규식 \\b가 경계로 안 봄','영숫자 경계 패턴으로 변경'],['실행 순서에 따라 시험 시간 초과','다른 시험이 하루 뒤로 예약한 작업까지 기다림','곧 실행될 작업만 기다리도록 수정']];
+$('bugs').innerHTML=B.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+
+const S=[['0 · 입력·계약 검사','규격 파일, 표준 신호 해시, Compose 설정','5.9초'],['1 · 단위 시험','타입 검사, 빌드, Jest, pytest를 컨테이너 안에서','48.3초'],['2 · DB 통합 시험','실제 PostgreSQL 16 + 분석기로 T04·T05·T08~T14·T16·T17','92.2초'],['3 · 처음부터 기동','빈 환경에서 띄우고 정상 흐름 (T01~T03)','27.6초'],['4 · 장애 시나리오','분석기 정지, DB 중단, 재시작 (T06·T07·T15·T18)','60.8초'],['5 · 부하·불변식','100건 전송 후 8개 불변식 확인, 정리','10.9초']];
+$('steps6').innerHTML=S.map(s=>`<div class="card"><b>${s[0]}</b><small>${s[1]} · ${s[2]}</small></div>`).join('');
+
+document.querySelectorAll('.cmd button').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.previousElementSibling.textContent);b.textContent='복사됨'}catch{b.textContent='복사 안 됨'}setTimeout(()=>b.textContent='복사',1500)});
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+# 실행용 (버전 고정). grpcio, grpcio-tools, grpcio-health-checking은 같은 버전이어야 한다.
+grpcio==1.76.0
+grpcio-health-checking==1.76.0
+protobuf==6.33.6

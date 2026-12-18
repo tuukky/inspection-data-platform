@@ -1,0 +1,78 @@
+# 공통 서비스 정의. 호스트 포트·container_name·외부 볼륨 없음.
+# 시연: compose.demo.yaml을 더한다. 시험은 test 프로필을 사용한다.
+x-db-url: &url "postgresql://iidp:${POSTGRES_PASSWORD:?required}@db:5432/iidp"
+x-seed: &seed
+  DEVICE_A_KEY: ${DEVICE_A_KEY:?required}
+  DEVICE_B_KEY: ${DEVICE_B_KEY:?required}
+  VIEWER_A_PASSWORD: ${VIEWER_A_PASSWORD:?required}
+  OPERATOR_A_PASSWORD: ${OPERATOR_A_PASSWORD:?required}
+  VIEWER_B_PASSWORD: ${VIEWER_B_PASSWORD:?required}
+  OPERATOR_B_PASSWORD: ${OPERATOR_B_PASSWORD:?required}
+services:
+  db:
+    image: postgres:16-bookworm
+    environment:
+      POSTGRES_USER: iidp
+      POSTGRES_DB: iidp
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "iidp", "-d", "iidp"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  migrate:
+    build: {context: ., dockerfile: backend/Dockerfile, target: migrate}
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      <<: *seed
+      DATABASE_URL: *url
+    command: ["npm", "run", "db:deploy-seed"]
+    restart: "no"
+  analyzer:
+    build: {context: ., dockerfile: analyzer/Dockerfile, target: analyzer}
+    healthcheck:
+      test: ["CMD", "python", "healthcheck.py"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  app:
+    build: {context: ., dockerfile: backend/Dockerfile, target: app}
+    depends_on:
+      db: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+    environment:
+      DATABASE_URL: *url
+      JWT_SECRET: ${JWT_SECRET:?required}
+      ANALYZER_ADDR: analyzer:50051
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:18080/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    stop_grace_period: 10s
+  tools:
+    profiles: [tools]
+    build: {context: ., dockerfile: tools/Dockerfile}
+    volumes: [demostate:/state]
+    environment:
+      <<: *seed
+      BASE_URL: http://app:18080
+      TCP_HOST: app
+      TCP_PORT: "19001"
+  backend-test:
+    profiles: [test]
+    build: {context: ., dockerfile: backend/Dockerfile, target: test}
+    environment:
+      NODE_ENV: test
+      DATABASE_URL: *url
+      JWT_SECRET: ${JWT_SECRET:?required}
+      ANALYZER_ADDR: analyzer:50051
+  analyzer-test:
+    profiles: [test]
+    build: {context: ., dockerfile: analyzer/Dockerfile, target: test}
+
+volumes:
+  pgdata: {}
+  demostate: {}

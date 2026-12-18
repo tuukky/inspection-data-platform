@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+generated/
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+artifacts/
+coverage/
+.bkit/
+.claude/

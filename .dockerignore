@@ -1,0 +1,16 @@
+.env
+.env.*
+.git
+**/node_modules
+**/dist
+**/generated
+**/__pycache__
+**/.pytest_cache
+**/.venv
+**/venv
+artifacts
+coverage
+.bkit
+.claude
+docs
+*.md

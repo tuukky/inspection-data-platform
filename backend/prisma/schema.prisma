@@ -1,0 +1,141 @@
+// prisma/migrations를 그대로 반영한다 (기준은 SQL: CHECK 제약과 트리거는 SQL에만 있음).
+// 핵심 경로(접수, 선점, 완료, 재처리)는 같은 pg 풀을 통해 직접 SQL을 쓴다.
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+  runtime             = "nodejs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  VIEWER
+  OPERATOR
+}
+
+enum JobState {
+  QUEUED
+  RUNNING
+  RETRY_WAIT
+  SUCCEEDED
+  FAILED
+}
+
+enum Decision {
+  NORMAL
+  REVIEW
+}
+
+model Tenant {
+  id      String   @id @db.Uuid
+  name    String   @unique
+  users   User[]
+  devices Device[]
+
+  @@map("tenants")
+}
+
+model User {
+  id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId     String     @map("tenant_id") @db.Uuid
+  email        String     @unique
+  passwordHash String     @map("password_hash")
+  role         UserRole
+  tenant       Tenant     @relation(fields: [tenantId], references: [id])
+  events       JobEvent[]
+
+  @@map("users")
+}
+
+model Device {
+  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String       @map("tenant_id") @db.Uuid
+  externalId  String       @unique @map("external_id")
+  keyHash     String       @map("key_hash") @db.Char(64)
+  enabled     Boolean      @default(true)
+  tenant      Tenant       @relation(fields: [tenantId], references: [id])
+  inspections Inspection[]
+
+  @@unique([tenantId, id])
+  @@map("devices")
+}
+
+model Inspection {
+  id           String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId     String        @map("tenant_id") @db.Uuid
+  deviceId     String        @map("device_id") @db.Uuid
+  messageId    String        @map("message_id") @db.Uuid
+  payloadHash  String        @map("payload_hash") @db.Char(64)
+  assetCode    String        @map("asset_code") @db.VarChar(40)
+  observedAt   DateTime      @map("observed_at") @db.Timestamptz(3)
+  receivedAt   DateTime      @default(dbgenerated("iidp_now()")) @map("received_at") @db.Timestamptz(3)
+  sampleRateHz Int           @map("sample_rate_hz")
+  samples      Int[]
+  device       Device        @relation(fields: [tenantId, deviceId], references: [tenantId, id])
+  jobs         AnalysisJob[]
+
+  @@unique([deviceId, messageId])
+  @@index([tenantId, receivedAt(sort: Desc), id(sort: Desc)])
+  @@map("inspections")
+}
+
+model AnalysisJob {
+  id           String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  inspectionId String          @map("inspection_id") @db.Uuid
+  modelVersion String          @map("model_version")
+  state        JobState
+  cycle        Int
+  attempt      Int
+  eventSeq     Int             @map("event_seq")
+  availableAt  DateTime        @map("available_at") @db.Timestamptz(3)
+  leaseUntil   DateTime?       @map("lease_until") @db.Timestamptz(3)
+  claimToken   String?         @map("claim_token") @db.Uuid
+  lastError    String?         @map("last_error")
+  createdAt    DateTime        @default(dbgenerated("iidp_now()")) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime        @default(dbgenerated("iidp_now()")) @map("updated_at") @db.Timestamptz(3)
+  inspection   Inspection      @relation(fields: [inspectionId], references: [id])
+  result       AnalysisResult?
+  events       JobEvent[]
+
+  @@unique([inspectionId, modelVersion])
+  @@unique([id, modelVersion])
+  @@index([state, availableAt])
+  @@index([state, leaseUntil])
+  @@map("analysis_jobs")
+}
+
+model AnalysisResult {
+  jobId        String      @id @map("job_id") @db.Uuid
+  score        Float
+  decision     Decision
+  reason       String
+  modelVersion String      @map("model_version")
+  completedAt  DateTime    @map("completed_at") @db.Timestamptz(3)
+  job          AnalysisJob @relation(fields: [jobId, modelVersion], references: [id, modelVersion])
+
+  @@unique([jobId, modelVersion])
+  @@map("analysis_results")
+}
+
+model JobEvent {
+  id          String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  jobId       String      @map("job_id") @db.Uuid
+  seq         Int
+  cycle       Int
+  fromState   JobState?   @map("from_state")
+  toState     JobState    @map("to_state")
+  attempt     Int
+  code        String
+  actorUserId String?     @map("actor_user_id") @db.Uuid
+  requestId   String?     @map("request_id")
+  createdAt   DateTime    @default(dbgenerated("iidp_now()")) @map("created_at") @db.Timestamptz(3)
+  job         AnalysisJob @relation(fields: [jobId], references: [id])
+  actor       User?       @relation(fields: [actorUserId], references: [id])
+
+  @@unique([jobId, seq])
+  @@map("job_events")
+}

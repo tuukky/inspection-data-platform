@@ -1,0 +1,24 @@
+# 이 폴더가 독립 저장소의 루트가 된 뒤에만 동작한다.
+name: 전체 검증
+on:
+  push:
+  pull_request:
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 전체 검증 (python tools/verify.py)
+        run: python tools/verify.py
+      - name: 비밀값을 가린 보고서 보관
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verify-report
+          path: |
+            artifacts/*/report.json
+            artifacts/*/report.md

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>산업 검사 데이터 플랫폼</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <h1>산업 검사 데이터 플랫폼</h1>
+    <p class="note">합성 데이터 · 결정론적 규칙(demo-peak-v1) 시연용. 실제 장비·판정 성능을 의미하지 않습니다.</p>
+  </header>
+
+  <section id="login-view">
+    <form id="login-form" autocomplete="off">
+      <label>이메일 <input id="email" type="email" required value="viewer-a@example.test"></label>
+      <label>비밀번호 <input id="password" type="password" required></label>
+      <button type="submit">로그인</button>
+      <p id="login-error" class="error" role="alert"></p>
+    </form>
+  </section>
+
+  <main id="app-view" hidden>
+    <div class="bar">
+      <span id="who"></span>
+      <span id="conn" class="muted"></span>
+      <button id="logout" type="button">로그아웃</button>
+    </div>
+
+    <section aria-label="요약">
+      <h2>전체 요약</h2>
+      <div id="summary" class="tiles"></div>
+    </section>
+
+    <section aria-label="최근 검사">
+      <h2>최근 검사</h2>
+      <table>
+        <thead><tr><th>접수 시각</th><th>장비</th><th>자산</th><th>상태</th><th>판정</th><th>시도</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </section>
+
+    <section id="detail" aria-label="상세" hidden>
+      <h2>상세 <small id="detail-id"></small></h2>
+      <div class="detail-grid">
+        <div>
+          <svg id="chart" viewBox="0 0 320 80" role="img" aria-label="신호 미니 차트">
+            <line x1="0" y1="40" x2="320" y2="40" class="axis"/>
+            <polyline id="line" fill="none"/>
+          </svg>
+          <p id="detail-status"></p>
+          <button id="retry" type="button" hidden>재처리</button>
+          <p id="retry-msg" role="status"></p>
+        </div>
+        <ol id="timeline"></ol>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

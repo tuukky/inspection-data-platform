@@ -1,0 +1,31 @@
+// Shared by backend (@grpc/proto-loader, keepCase=true) and analyzer (grpcio-tools).
+// Never reuse field numbers. A new analyzer is identified by a new model_version.
+syntax = "proto3";
+package inspection.v1;
+
+service Analyzer {
+  rpc Analyze(AnalyzeRequest) returns (AnalyzeResponse);
+}
+
+message AnalyzeRequest {
+  string job_id = 1;
+  string inspection_id = 2;
+  string model_version = 3;
+  repeated sint32 samples = 4;
+  uint32 sample_rate_hz = 5;
+}
+
+enum Decision {
+  DECISION_UNSPECIFIED = 0;
+  NORMAL = 1;
+  REVIEW = 2;
+}
+
+message AnalyzeResponse {
+  string job_id = 1;
+  string model_version = 2;
+  // Explicit presence: a missing score must never be read as a valid 0.
+  optional double score = 3;
+  Decision decision = 4;
+  string reason = 5;
+}
